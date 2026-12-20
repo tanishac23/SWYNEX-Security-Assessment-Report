@@ -19,7 +19,7 @@ Across three phases—**Baseline Service Enumeration**, **Network Packet & Traff
 * **Target Host:** Metasploitable 2 / DVWA v1.0.7 (`10.0.2.3`)
 * **Network Setup:** Isolated VirtualBox NAT Network (`10.0.2.0/24`)
 * **Tools Utilized:** Nmap 7.98, Wireshark, FTP/Telnet Clients, Browser-based Web Testing
-* **Sanitization Note:** In accordance with responsible reporting standards, raw credentials and sensitive lab passwords observed during testing have been redacted (`[REDACTED]`) in this final report.
+* **Sanitization Note:** In accordance with responsible reporting standards, raw lab credentials and passwords are omitted from the report narrative.
 
 ---
 
@@ -40,11 +40,12 @@ Across three phases—**Baseline Service Enumeration**, **Network Packet & Traff
 
 ---
 
-## 4. Phase-by-Phase Technical Findings
+## 4. Phase-by-Phase Technical Findings & Evidence
 
 ### Phase 1: Security Fundamentals & Service Enumeration (Task 1)
 A baseline service discovery and vulnerability assessment identified critical backdoors, legacy protocols, and unpatched software:
-* **vsftpd 2.3.4 (`21/tcp`) — Critical:** Vulnerable to a known remote root backdoor (`CVE-2011-2523`).
+* **vsftpd 2.3.4 (`21/tcp`) — Critical:** Vulnerable to a known remote root backdoor (`CVE-2011-2523`, `BID:48539`). Nmap script scan confirmed `uid=0(root) gid=0(root)` execution.
+  ![Task 1 vsftpd 2.3.4 Backdoor](./Task%201.jpg)
 * **Bindshell & rlogin (`1524/tcp`, `513/tcp`) — Critical:** Exposed unauthenticated root bindshell and legacy trust-based remote login services.
 * **Telnet (`23/tcp`) — High:** Provides unencrypted remote terminal access, exposing session data to interception.
 * **Apache 2.2.8 & Samba 3.x (`80/tcp`, `139/445/tcp`) — High:** Outdated server versions vulnerable to legacy exploits and SMBv1 risks.
@@ -53,9 +54,15 @@ A baseline service discovery and vulnerability assessment identified critical ba
 
 ### Phase 2: Network Security & Packet Analysis (Task 2)
 Traffic simulation and packet-level forensics were performed using **Wireshark** (`SWYNEX_Task2_Capture.pcapng`, 144 total packets):
-* **TCP SYN Stealth Reconnaissance:** Command `sudo nmap -sS -p 21,22,23,80 10.0.2.3` triggered rapid sequential SYN probes (Packets #11–#14, filter: `tcp.flags.syn == 1 && tcp.flags.ack == 0`) from `10.0.2.15` to `10.0.2.3` followed immediately by `RST` packets—a clear Indicator of Compromise (IoC) for half-open port scanning.
-* **Cleartext FTP Credentials:** Inspecting `ftp` traffic (Packets #34 and #38) exposed `USER` and `PASS` authentication commands in readable plaintext (`[REDACTED]`).
-* **Unencrypted Telnet Session:** Reconstructing `tcp.stream eq 5` revealed the complete interactive login prompt, credentials (`[REDACTED]`), and post-login shell commands in ASCII plaintext.
+
+* **TCP SYN Stealth Reconnaissance:** Command `sudo nmap -sS -p 21,22,23,80 10.0.2.3` triggered rapid sequential SYN probes (Packets #11–#14, filter: `tcp.flags.syn == 1 && tcp.flags.ack == 0`) from `10.0.2.15` to `10.0.2.3`—a clear Indicator of Compromise (IoC) for half-open port scanning.
+  ![Task 2 SYN Scan](./Task2-1.jpg)
+
+* **Cleartext FTP Credentials:** Inspecting `ftp` traffic (Packets #34 and #38) exposed `USER` and `PASS` authentication requests in readable plaintext.
+  ![Task 2 Cleartext FTP](./Task2-2.jpg)
+
+* **Unencrypted Telnet Session:** Reconstructing `tcp.stream eq 5` revealed the complete interactive login prompt, authentication, and post-login shell banner in ASCII plaintext.
+  ![Task 2 Telnet TCP Stream](./Task2-3.jpg)
 
 ---
 
@@ -77,7 +84,7 @@ An authenticated white-box review of **DVWA v1.0.7** (Security Level: Low) align
   * *Impact:* Missing HTML output encoding allowed arbitrary JavaScript execution in the victim's browser (`SWYNEX1-XSS` alert triggered).
   ![DVWA Reflected XSS](./2_dvwa_reflected_xss.png)
 
-* **Additional Web Observations — Medium:** Application served strictly over cleartext HTTP (`80/tcp`) without TLS encryption and relied on weak default administrative credentials (`[REDACTED]`).
+* **Additional Web Observations — Medium:** Application served strictly over cleartext HTTP (`80/tcp`) without TLS encryption and relied on weak default administrative credentials.
 
 ---
 
